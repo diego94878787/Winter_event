@@ -14,39 +14,50 @@ body{margin:0 auto;max-width:640px;padding:28px 16px;background:var(--bg);color:
 .bar i{display:block;height:100%;background:var(--ice)}
 input,button{font:inherit;padding:6px 10px;margin:4px 4px 0 0;color:var(--ink);background:var(--bg);border:1px solid var(--ice);border-radius:4px}
 #msg{position:sticky;top:0;background:var(--bg);color:var(--ice);font-weight:700;min-height:1.7em}
+#timer{font-size:2rem;font-weight:700;color:var(--ice);margin:0 0 8px;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
 <h1>冬觀活動</h1>
 <label>隊伍代碼 <input id="code" autocomplete="off"></label>
 <p id="msg" role="status">載入中…</p>
-<h2>進度</h2>
-<div id="players"></div>
 <h2>題目</h2>
+<p id="timer"></p>
 <div id="qs"></div>
+<h2>各組進度</h2>
+<div id="players"></div>
 <script>
 const API='https://script.google.com/macros/s/AKfycbx1U9jlBncyguDzDS8p5zYwNBSpLlEnLABXB1d4CAVNVTtFJGzq3CLiEwCtPeniHhzM/exec';
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-let shown='';
-async function load(){
-  try{
-    const d=await (await fetch(API)).json();
-    $('players').replaceChildren(...d.players.map(p=>{
-      const v=Math.max(0,Math.min(100,p.progress));
-      const c=el('div','p'),t=el('div','top'),b=el('div','bar'),i=el('i');
-      t.append(el('span','',p.name),el('span','',Math.round(v)+'%'));i.style.width=v+'%';b.append(i);c.append(t,b);return c;
-    }));
-    const key=JSON.stringify(d.questions);
-    if(key!==shown){shown=key;$('qs').replaceChildren(...d.questions.map((q,n)=>{
+let shown='',questions=[],offset=0;
+// 依主機時間換題，所有人同時看到同一題
+function tick(){
+  if(!questions.length)return;
+  const t=Date.now()+offset,n=Math.floor(t/20000)%questions.length;
+  $('timer').textContent='倒數 '+Math.ceil((20000-t%20000)/1000)+' 秒';
+  const key=n+JSON.stringify(questions[n]);
+  if(key===shown)return;
+  shown=key;$('qs').replaceChildren(card(questions[n],n));
+}
+function card(q,n){
       const c=el('div','p'),line=el('div'),s=el('button','','送出答案'),inputs=[];
-      const parts=(n+1+'. '+q).split(/_{2,}|＿{2,}/);
+      const parts=(n+1+'.（'+q.credit+' 學分）'+q.text).split(/_{2,}|＿{2,}/);
       const blank=()=>{const a=el('input');a.size=8;a.maxLength=100;a.setAttribute('aria-label','第'+(n+1)+'題第'+(inputs.length+1)+'格');inputs.push(a);return a};
       parts.forEach((t,k)=>{line.append(t);if(k<parts.length-1)line.append(blank())});
       if(!inputs.length)line.append(el('br'),blank());
       s.onclick=()=>send(n+1,inputs.map(a=>a.value),s);
       c.append(line,s);return c;
-    }))}
+}
+async function load(){
+  try{
+    const d=await (await fetch(API)).json();
+    $('players').replaceChildren(...d.players.map(p=>{
+      const v=Math.max(0,Math.min(128,p.progress));
+      const c=el('div','p'),t=el('div','top'),b=el('div','bar'),i=el('i');
+      t.append(el('span','',p.name),el('span','',Math.round(v)+'/128 學分'));i.style.width=v/128*100+'%';b.append(i);c.append(t,b);return c;
+    }));
+    offset=d.now-Date.now();questions=d.questions;tick();
     if($('msg').textContent==='載入中…')$('msg').textContent='';
   }catch(e){$('msg').textContent='讀取失敗，請確認網址和部署設定。'}
 }
@@ -58,7 +69,7 @@ async function send(q,answers,btn){
   }catch(e){$('msg').textContent='送出失敗，請再試一次。'}
   btn.disabled=false;
 }
-load();setInterval(load,20000);
+load();setInterval(load,20000);setInterval(tick,500);
 </script>
 </body>
 </html>
