@@ -12,34 +12,53 @@ body{margin:0 auto;max-width:640px;padding:28px 16px;background:var(--bg);color:
 .top{display:flex;justify-content:space-between;gap:12px;font-weight:700}
 .bar{height:14px;background:var(--track);margin-top:6px}
 .bar i{display:block;height:100%;background:var(--ice)}
-li{margin-bottom:10px;white-space:pre-wrap}
+input,button{font:inherit;padding:6px 10px;margin:4px 4px 0 0;color:var(--ink);background:var(--bg);border:1px solid var(--ice);border-radius:4px}
+#msg{position:sticky;top:0;background:var(--bg);color:var(--ice);font-weight:700;min-height:1.7em}
 </style>
 </head>
 <body>
-<h1 id="title">冬觀活動</h1>
+<h1>冬觀活動</h1>
+<label>隊伍代碼 <input id="code" autocomplete="off"></label>
 <p id="msg" role="status">載入中…</p>
 <h2>進度</h2>
 <div id="players"></div>
 <h2>題目</h2>
-<ol id="qs"></ol>
+<div id="qs"></div>
 <script>
+const API='把你的 Apps Script 網址貼在這裡';
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+let shown='';
 async function load(){
   try{
-    const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});
-    const d=await r.json();
-    $('title').textContent=document.title=d.title;
+    const d=await (await fetch(API)).json();
     $('players').replaceChildren(...d.players.map(p=>{
-      const v=Math.max(0,Math.min(100,Number(p.progress)||0));
+      const v=Math.max(0,Math.min(100,p.progress));
       const c=el('div','p'),t=el('div','top'),b=el('div','bar'),i=el('i');
-      t.append(el('span','',p.name),el('span','',v+'%'));i.style.width=v+'%';b.append(i);c.append(t,b);return c;
+      t.append(el('span','',p.name),el('span','',Math.round(v)+'%'));i.style.width=v+'%';b.append(i);c.append(t,b);return c;
     }));
-    $('qs').replaceChildren(...d.questions.map(q=>el('li','',q)));
-    $('msg').textContent='';
-  }catch(e){$('msg').textContent='資料讀取失敗。如果剛改過 data.json，請檢查逗號和引號。'}
+    const key=JSON.stringify(d.questions);
+    if(key!==shown){shown=key;$('qs').replaceChildren(...d.questions.map((q,n)=>{
+      const c=el('div','p'),line=el('div'),s=el('button','','送出答案'),inputs=[];
+      const parts=(n+1+'. '+q).split(/_{2,}|＿{2,}/);
+      const blank=()=>{const a=el('input');a.size=8;a.maxLength=100;a.setAttribute('aria-label','第'+(n+1)+'題第'+(inputs.length+1)+'格');inputs.push(a);return a};
+      parts.forEach((t,k)=>{line.append(t);if(k<parts.length-1)line.append(blank())});
+      if(!inputs.length)line.append(el('br'),blank());
+      s.onclick=()=>send(n+1,inputs.map(a=>a.value),s);
+      c.append(line,s);return c;
+    }))}
+    if($('msg').textContent==='載入中…')$('msg').textContent='';
+  }catch(e){$('msg').textContent='讀取失敗，請確認網址和部署設定。'}
 }
-load();setInterval(load,30000);
+async function send(q,answers,btn){
+  btn.disabled=true;$('msg').textContent='送出中…';
+  try{
+    const r=await fetch(API,{method:'POST',body:JSON.stringify({code:$('code').value,q,answers})});
+    $('msg').textContent=(await r.json()).message;await load();
+  }catch(e){$('msg').textContent='送出失敗，請再試一次。'}
+  btn.disabled=false;
+}
+load();setInterval(load,20000);
 </script>
 </body>
 </html>
