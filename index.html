@@ -31,6 +31,7 @@ summary{min-height:32px}
 #msg{top:env(safe-area-inset-top);z-index:1;padding:4px 0}
 th,td{font-size:.9rem}
 .sec{margin-top:12px}.sec>summary{font-size:1.15rem;padding:10px 0;border-bottom:2px solid var(--ink);margin-bottom:8px}.sec>summary::marker{color:var(--ice)}
+#qs .p{white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -54,7 +55,7 @@ th,td{font-size:.9rem}
 <h2>各組總學分</h2>
 <div id="all"></div>
 <script>
-const API='https://script.google.com/macros/s/AKfycbx1U9jlBncyguDzDS8p5zYwNBSpLlEnLABXB1d4CAVNVTtFJGzq3CLiEwCtPeniHhzM/exec';
+const API='把你的 Apps Script 網址貼在這裡';
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let taskKey='',shown='',questions=[],answered=[],offset=0;
@@ -68,7 +69,7 @@ function tick(){
   shown=key;$('qs').replaceChildren(card(questions[n],n));
 }
 function card(q,n){
-  if(answered.includes(String(n+1)))return el('div','p',(n+1)+'.（'+q.credit+' 學分）本題已完成');
+  if(answered.includes(String(n+1)))return el('div','p',(n+1)+'.（'+q.credit+' 學分）'+q.text+'\n✅ 本題已完成');
       const c=el('div','p'),line=el('div'),s=el('button','','送出答案'),inputs=[];
       const parts=(n+1+'.（'+q.credit+' 學分）'+q.text).split(/_{2,}|＿{2,}/);
       const blank=()=>{const a=el('input');a.size=8;a.maxLength=100;a.setAttribute('aria-label','第'+(n+1)+'題第'+(inputs.length+1)+'格');inputs.push(a);return a};
