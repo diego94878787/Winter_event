@@ -32,7 +32,7 @@ summary{cursor:pointer;font-weight:700}.desc{white-space:pre-wrap}
 <div id="req"></div>
 <h2>選修任務（點開查看）</h2>
 <div id="ele"></div>
-<h2>各組學分</h2>
+<h2>我們的學分</h2>
 <div id="players"></div>
 <script>
 const API='https://script.google.com/macros/s/AKfycbx1U9jlBncyguDzDS8p5zYwNBSpLlEnLABXB1d4CAVNVTtFJGzq3CLiEwCtPeniHhzM/exec';
@@ -59,8 +59,10 @@ function card(q,n){
 }
 async function load(){
   try{
-    const d=await (await fetch(API)).json();
-    $('players').replaceChildren(...d.players.map(p=>{
+    const code=$('code').value.trim();
+    const d=await (await fetch(API,code?{method:'POST',body:JSON.stringify({action:'me',code})}:undefined)).json();
+    if(code!==$('code').value.trim())return;
+    $('players').replaceChildren(...(d.me?[d.me]:[]).map(p=>{
       const total=p.required+p.elective+p.general;
       const c=el('div','p'),t=el('div','top'),b=el('div','bar');
       t.append(el('span','',p.name),el('span','',Math.round(total)+'/128 學分'));
@@ -70,6 +72,7 @@ async function load(){
       [['必修',p.required],['選修',p.elective],['通識',p.general]].forEach(([name,v],k)=>x.append(el('span','k'+k,name+' '+Math.round(v))));
       c.append(t,b,x);return c;
     }));
+    if(!d.me)$('players').append(el('p','',code?'找不到這個隊伍代碼。':'輸入隊伍代碼後，這裡會顯示你們的學分。'));
     const tk=JSON.stringify(d.tasks);
     if(tk!==taskKey){taskKey=tk;[['req','必修'],['ele','選修']].forEach(([id,type])=>$(id).replaceChildren(...d.tasks.filter(x=>x.type===type).map(x=>{
       const c=el('details','p');c.append(el('summary','',x.name+'（'+x.credit+' 學分）'),el('div','desc',x.text));return c;
@@ -86,6 +89,8 @@ async function send(q,answers,btn){
   }catch(e){$('msg').textContent='送出失敗，請再試一次。'}
   btn.disabled=false;
 }
+try{$('code').value=sessionStorage.getItem('code')||''}catch(e){}
+$('code').onchange=()=>{try{sessionStorage.setItem('code',$('code').value.trim())}catch(e){}load()};
 load();setInterval(load,20000);setInterval(tick,500);
 </script>
 </body>
