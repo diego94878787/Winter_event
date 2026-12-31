@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>冬觀活動</title>
 <style>
 :root{--bg:#eef3f7;--card:#fff;--ink:#15293d;--ice:#1f6f9f;--track:#dbe6ef;color-scheme:light}
@@ -20,23 +20,33 @@ input,button{font:inherit;padding:6px 10px;margin:4px 4px 0 0;color:var(--ink);b
 .keys{display:flex;flex-wrap:wrap;gap:14px;margin-top:6px}.keys span::before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px}
 summary{cursor:pointer;font-weight:700}.desc{white-space:pre-wrap}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:4px;border-bottom:1px solid var(--track)}#sheet{overflow-x:auto;margin-top:6px}[hidden]{display:none}
+*{box-sizing:border-box}
+body{padding:16px max(14px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));overflow-wrap:anywhere}
+h1{font-size:1.6rem;margin:0 0 12px}h2{font-size:1.15rem;margin:28px 0 8px}
+input{width:100%;min-height:44px;font-size:16px}
+.p input{display:block;margin:8px 0}
+#qs .p>div input{display:inline-block;width:8em;max-width:100%;margin:4px}
+button{width:100%;min-height:48px;margin:8px 0 0;background:var(--ice);color:var(--bg);font-weight:700}
+summary{min-height:32px}
+#msg{top:env(safe-area-inset-top);z-index:1;padding:4px 0}
+th,td{font-size:.9rem}
 </style>
 </head>
 <body>
 <h1>冬觀活動</h1>
-<label>隊伍代碼 <input id="code" autocomplete="off"></label>
+<label>隊伍代碼<input id="code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
 <p id="msg" role="status">載入中…</p>
-<h2>題目</h2>
+<h2>必修學分</h2>
+<div id="req"></div>
+<h2>選修學分</h2>
+<div id="ele"></div>
+<h2>通識學分</h2>
 <p id="timer"></p>
 <div id="qs"></div>
-<h2>必修任務</h2>
-<div id="req"></div>
-<h2>選修任務（點開查看）</h2>
-<div id="ele"></div>
 <h2>我們的學分</h2>
+<div id="players"></div>
 <button id="open" aria-expanded="false">學分表</button>
 <div id="sheet" class="p" hidden></div>
-<div id="players"></div>
 <h2>各組總學分</h2>
 <div id="all"></div>
 <script>
