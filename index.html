@@ -57,17 +57,18 @@ th,td{font-size:.9rem}
 const API='https://script.google.com/macros/s/AKfycbx1U9jlBncyguDzDS8p5zYwNBSpLlEnLABXB1d4CAVNVTtFJGzq3CLiEwCtPeniHhzM/exec';
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-let taskKey='',shown='',questions=[],offset=0;
+let taskKey='',shown='',questions=[],answered=[],offset=0;
 // 依主機時間換題，所有人同時看到同一題
 function tick(){
   if(!questions.length)return;
   const t=Date.now()+offset,n=Math.floor(t/20000)%questions.length;
   $('timer').textContent='倒數 '+Math.ceil((20000-t%20000)/1000)+' 秒';
-  const key=n+JSON.stringify(questions[n]);
+  const key=n+JSON.stringify(questions[n])+answered.includes(String(n+1));
   if(key===shown)return;
   shown=key;$('qs').replaceChildren(card(questions[n],n));
 }
 function card(q,n){
+  if(answered.includes(String(n+1)))return el('div','p',(n+1)+'.（'+q.credit+' 學分）本題已完成');
       const c=el('div','p'),line=el('div'),s=el('button','','送出答案'),inputs=[];
       const parts=(n+1+'.（'+q.credit+' 學分）'+q.text).split(/_{2,}|＿{2,}/);
       const blank=()=>{const a=el('input');a.size=8;a.maxLength=100;a.setAttribute('aria-label','第'+(n+1)+'題第'+(inputs.length+1)+'格');inputs.push(a);return a};
@@ -90,7 +91,7 @@ function table(d){
   item('通識',d.need['通識']||0,m.general);
   const left=Math.max(0,n(128-sum));
   row(['總學分',128,n(sum),left||'已達成'],'th');
-  $('sheet').replaceChildren(t,el('div','',ok&&!left?'已符合畢業條件！':'尚未符合畢業條件'));
+  $('sheet').replaceChildren(t,el('div','',ok&&!left?'已符合畢業條件！所有人回到休息室後勝利':'尚未符合畢業條件'));
 }
 $('open').onclick=()=>{const s=$('sheet');s.hidden=!s.hidden;$('open').setAttribute('aria-expanded',!s.hidden)};
 async function load(){
@@ -121,7 +122,7 @@ async function load(){
     if(tk!==taskKey){taskKey=tk;const opened=[...document.querySelectorAll('.task[open]')].map(x=>x.dataset.n);[['req','必修'],['ele','選修']].forEach(([id,type])=>$(id).replaceChildren(...d.tasks.filter(x=>x.type===type).map(x=>{
       const c=el('details','p task');c.dataset.n=x.name;c.open=opened.includes(x.name);c.append(el('summary','',(type==='選修'&&done.includes(x.name)?'✓ 已完成｜':'')+x.name+(type==='必修'?'（需修滿 ':'（')+x.credit+' 學分）'),el('div','desc',x.text));return c;
     })))}
-    offset=d.now-Date.now();questions=d.questions;tick();
+    offset=d.now-Date.now();questions=d.questions;answered=d.me?d.me.answered:[];tick();
     if($('msg').textContent==='載入中…')$('msg').textContent='';
   }catch(e){$('msg').textContent='讀取失敗，請確認網址和部署設定。'}
 }
