@@ -19,6 +19,7 @@ input,button{font:inherit;padding:6px 10px;margin:4px 4px 0 0;color:var(--ink);b
 .bar .c0,.k0::before{background:#d1495b}.bar .c1,.k1::before{background:#e3a21a}.bar .c2,.k2::before{background:var(--ice)}
 .keys{display:flex;flex-wrap:wrap;gap:14px;margin-top:6px}.keys span::before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px}
 summary{cursor:pointer;font-weight:700}.desc{white-space:pre-wrap}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:4px;border-bottom:1px solid var(--track)}#sheet{overflow-x:auto;margin-top:6px}[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -33,9 +34,13 @@ summary{cursor:pointer;font-weight:700}.desc{white-space:pre-wrap}
 <h2>選修任務（點開查看）</h2>
 <div id="ele"></div>
 <h2>我們的學分</h2>
+<button id="open" aria-expanded="false">學分表</button>
+<div id="sheet" class="p" hidden></div>
 <div id="players"></div>
+<h2>各組總學分</h2>
+<div id="all"></div>
 <script>
-const API='https://script.google.com/macros/s/AKfycbx1U9jlBncyguDzDS8p5zYwNBSpLlEnLABXB1d4CAVNVTtFJGzq3CLiEwCtPeniHhzM/exec';
+const API='把你的 Apps Script 網址貼在這裡';
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 let taskKey='',shown='',questions=[],offset=0;
@@ -57,12 +62,30 @@ function card(q,n){
       s.onclick=()=>send(n+1,inputs.map(a=>a.value),s);
       c.append(line,s);return c;
 }
+function table(d){
+  const m=d.me;
+  if(!m){$('sheet').replaceChildren(el('div','','請先輸入隊伍代碼。'));return}
+  const t=el('table');
+  const row=(cells,tag='td')=>{const r=el('tr');cells.forEach(c=>r.append(el(tag,'',c)));t.append(r)};
+  const n=v=>Math.round(v*10)/10;
+  let ok=true,sum=0;
+  const item=(name,need,got)=>{const left=Math.max(0,n(need-got));if(left)ok=false;sum+=got;row([name,n(need),n(got),left||'已達成'])};
+  row(['類別／科目','應修','已修','還需'],'th');
+  m.subjects.forEach(x=>item('必修：'+x.name,x.need,x.got));
+  item('選修',d.need['選修']||0,m.elective);
+  item('通識',d.need['通識']||0,m.general);
+  const left=Math.max(0,n(128-sum));
+  row(['總學分',128,n(sum),left||'已達成'],'th');
+  $('sheet').replaceChildren(t,el('div','',ok&&!left?'已符合畢業條件！':'尚未符合畢業條件'));
+}
+$('open').onclick=()=>{const s=$('sheet');s.hidden=!s.hidden;$('open').setAttribute('aria-expanded',!s.hidden)};
 async function load(){
   try{
     const code=$('code').value.trim();
     const d=await (await fetch(API,code?{method:'POST',body:JSON.stringify({action:'me',code})}:undefined)).json();
     if(code!==$('code').value.trim())return;
     $('players').replaceChildren(...(d.me?[d.me]:[]).map(p=>{
+      p.required=p.subjects.reduce((a,x)=>a+x.got,0);
       const total=p.required+p.elective+p.general;
       const c=el('div','p'),t=el('div','top'),b=el('div','bar');
       t.append(el('span','',p.name),el('span','',Math.round(total)+'/128 學分'));
@@ -73,9 +96,15 @@ async function load(){
       c.append(t,b,x);return c;
     }));
     if(!d.me)$('players').append(el('p','',code?'找不到這個隊伍代碼。':'輸入隊伍代碼後，這裡會顯示你們的學分。'));
+    $('all').replaceChildren(...d.players.map(p=>{
+      const c=el('div','p'),t=el('div','top'),b=el('div','bar'),i=el('i','c2');
+      t.append(el('span','',p.name),el('span','',Math.round(p.total)+'/128 學分'));
+      i.style.width=Math.max(0,Math.min(100,p.total/128*100))+'%';b.append(i);c.append(t,b);return c;
+    }));
+    table(d);
     const tk=JSON.stringify(d.tasks);
     if(tk!==taskKey){taskKey=tk;[['req','必修'],['ele','選修']].forEach(([id,type])=>$(id).replaceChildren(...d.tasks.filter(x=>x.type===type).map(x=>{
-      const c=el('details','p');c.append(el('summary','',x.name+'（'+x.credit+' 學分）'),el('div','desc',x.text));return c;
+      const c=el('details','p');c.append(el('summary','',x.name+(type==='必修'?'（需修滿 ':'（')+x.credit+' 學分）'),el('div','desc',x.text));return c;
     })))}
     offset=d.now-Date.now();questions=d.questions;tick();
     if($('msg').textContent==='載入中…')$('msg').textContent='';
