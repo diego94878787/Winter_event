@@ -30,19 +30,23 @@ button{width:100%;min-height:48px;margin:8px 0 0;background:var(--ice);color:var
 summary{min-height:32px}
 #msg{top:env(safe-area-inset-top);z-index:1;padding:4px 0}
 th,td{font-size:.9rem}
+.sec{margin-top:12px}.sec>summary{font-size:1.15rem;padding:10px 0;border-bottom:2px solid var(--ink);margin-bottom:8px}.sec>summary::marker{color:var(--ice)}
 </style>
 </head>
 <body>
 <h1>冬觀活動</h1>
 <label>隊伍代碼<input id="code" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
 <p id="msg" role="status">載入中…</p>
-<h2>必修學分</h2>
+<details class="sec"><summary>必修學分</summary>
 <div id="req"></div>
-<h2>選修學分</h2>
+</details>
+<details class="sec"><summary>選修學分（完成後交給留守關主）</summary>
 <div id="ele"></div>
-<h2>通識學分</h2>
+</details>
+<details class="sec"><summary>通識學分</summary>
 <p id="timer"></p>
 <div id="qs"></div>
+</details>
 <h2>我們的學分</h2>
 <div id="players"></div>
 <button id="open" aria-expanded="false">學分表</button>
@@ -112,9 +116,10 @@ async function load(){
       i.style.width=Math.max(0,Math.min(100,p.total/128*100))+'%';b.append(i);c.append(t,b);return c;
     }));
     table(d);
-    const tk=JSON.stringify(d.tasks);
-    if(tk!==taskKey){taskKey=tk;[['req','必修'],['ele','選修']].forEach(([id,type])=>$(id).replaceChildren(...d.tasks.filter(x=>x.type===type).map(x=>{
-      const c=el('details','p');c.append(el('summary','',x.name+(type==='必修'?'（需修滿 ':'（')+x.credit+' 學分）'),el('div','desc',x.text));return c;
+    const done=d.me?d.me.done:[];
+    const tk=JSON.stringify([d.tasks,done]);
+    if(tk!==taskKey){taskKey=tk;const opened=[...document.querySelectorAll('.task[open]')].map(x=>x.dataset.n);[['req','必修'],['ele','選修']].forEach(([id,type])=>$(id).replaceChildren(...d.tasks.filter(x=>x.type===type).map(x=>{
+      const c=el('details','p task');c.dataset.n=x.name;c.open=opened.includes(x.name);c.append(el('summary','',(type==='選修'&&done.includes(x.name)?'✓ 已完成｜':'')+x.name+(type==='必修'?'（需修滿 ':'（')+x.credit+' 學分）'),el('div','desc',x.text));return c;
     })))}
     offset=d.now-Date.now();questions=d.questions;tick();
     if($('msg').textContent==='載入中…')$('msg').textContent='';
