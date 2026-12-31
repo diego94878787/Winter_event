@@ -15,6 +15,10 @@ body{margin:0 auto;max-width:640px;padding:28px 16px;background:var(--bg);color:
 input,button{font:inherit;padding:6px 10px;margin:4px 4px 0 0;color:var(--ink);background:var(--bg);border:1px solid var(--ice);border-radius:4px}
 #msg{position:sticky;top:0;background:var(--bg);color:var(--ice);font-weight:700;min-height:1.7em}
 #timer{font-size:2rem;font-weight:700;color:var(--ice);margin:0 0 8px;font-variant-numeric:tabular-nums}
+.bar{display:flex}
+.bar .c0,.k0::before{background:#d1495b}.bar .c1,.k1::before{background:#e3a21a}.bar .c2,.k2::before{background:var(--ice)}
+.keys{display:flex;flex-wrap:wrap;gap:14px;margin-top:6px}.keys span::before{content:'';display:inline-block;width:10px;height:10px;margin-right:5px}
+summary{cursor:pointer;font-weight:700}.desc{white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -24,13 +28,17 @@ input,button{font:inherit;padding:6px 10px;margin:4px 4px 0 0;color:var(--ink);b
 <h2>題目</h2>
 <p id="timer"></p>
 <div id="qs"></div>
-<h2>各組進度</h2>
+<h2>必修任務</h2>
+<div id="req"></div>
+<h2>選修任務（點開查看）</h2>
+<div id="ele"></div>
+<h2>各組學分</h2>
 <div id="players"></div>
 <script>
 const API='https://script.google.com/macros/s/AKfycbx1U9jlBncyguDzDS8p5zYwNBSpLlEnLABXB1d4CAVNVTtFJGzq3CLiEwCtPeniHhzM/exec';
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-let shown='',questions=[],offset=0;
+let taskKey='',shown='',questions=[],offset=0;
 // 依主機時間換題，所有人同時看到同一題
 function tick(){
   if(!questions.length)return;
@@ -53,10 +61,19 @@ async function load(){
   try{
     const d=await (await fetch(API)).json();
     $('players').replaceChildren(...d.players.map(p=>{
-      const v=Math.max(0,Math.min(128,p.progress));
-      const c=el('div','p'),t=el('div','top'),b=el('div','bar'),i=el('i');
-      t.append(el('span','',p.name),el('span','',Math.round(v)+'/128 學分'));i.style.width=v/128*100+'%';b.append(i);c.append(t,b);return c;
+      const total=p.required+p.elective+p.general;
+      const c=el('div','p'),t=el('div','top'),b=el('div','bar');
+      t.append(el('span','',p.name),el('span','',Math.round(total)+'/128 學分'));
+      let left=100;
+      [p.required,p.elective,p.general].forEach((v,k)=>{const i=el('i','c'+k),w=Math.max(0,Math.min(left,v/128*100));left-=w;i.style.width=w+'%';b.append(i)});
+      const x=el('div','keys');
+      [['必修',p.required],['選修',p.elective],['通識',p.general]].forEach(([name,v],k)=>x.append(el('span','k'+k,name+' '+Math.round(v))));
+      c.append(t,b,x);return c;
     }));
+    const tk=JSON.stringify(d.tasks);
+    if(tk!==taskKey){taskKey=tk;[['req','必修'],['ele','選修']].forEach(([id,type])=>$(id).replaceChildren(...d.tasks.filter(x=>x.type===type).map(x=>{
+      const c=el('details','p');c.append(el('summary','',x.name+'（'+x.credit+' 學分）'),el('div','desc',x.text));return c;
+    })))}
     offset=d.now-Date.now();questions=d.questions;tick();
     if($('msg').textContent==='載入中…')$('msg').textContent='';
   }catch(e){$('msg').textContent='讀取失敗，請確認網址和部署設定。'}
