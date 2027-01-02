@@ -78,6 +78,27 @@ function card(q,n){
       s.onclick=()=>send(n+1,inputs.map(a=>a.value),s);
       c.append(line,s);return c;
 }
+// 再睡五分鐘：開始時間存在手機裡，重新整理也不會消失
+function sleepButton(){
+  const b=el('button');
+  const key=()=>'sleep_'+$('code').value.trim().toLowerCase();
+  const get=()=>{try{return Number(localStorage.getItem(key()))}catch(e){return 0}};
+  const label=()=>b.textContent=get()?'五分鐘到了！':'開始睡';
+  label();
+  b.onclick=async()=>{
+    const now=Date.now(),t0=get(),code=$('code').value.trim();
+    if(!code){$('msg').textContent='請先輸入隊伍代碼。';return}
+    b.disabled=true;$('msg').textContent='送出中…';
+    try{
+      const r=await (await fetch(API,{method:'POST',body:JSON.stringify(t0?{action:'sleepStop',code,elapsed:now-t0}:{action:'sleepStart',code})})).json();
+      $('msg').textContent=r.message;
+      if(r.ok){try{t0?localStorage.removeItem(key()):localStorage.setItem(key(),now)}catch(e){}}
+      label();await load();
+    }catch(e){$('msg').textContent='送出失敗，請再試一次。'}
+    b.disabled=false;
+  };
+  return b;
+}
 function table(d){
   const m=d.me;
   if(!m){$('sheet').replaceChildren(el('div','','請先輸入隊伍代碼。'));return}
@@ -119,9 +140,9 @@ async function load(){
     }));
     table(d);
     const done=d.me?d.me.done:[];
-    const tk=JSON.stringify([d.tasks,done]);
+    const tk=JSON.stringify([d.tasks,done,$('code').value.trim()]);
     if(tk!==taskKey){taskKey=tk;const opened=[...document.querySelectorAll('.task[open]')].map(x=>x.dataset.n);[['req','必修'],['ele','選修']].forEach(([id,type])=>$(id).replaceChildren(...d.tasks.filter(x=>x.type===type).map(x=>{
-      const c=el('details','p task');c.dataset.n=x.name;c.open=opened.includes(x.name);c.append(el('summary','',(type==='選修'&&done.includes(x.name)?'✓ 已完成｜':'')+x.name+(type==='必修'?'（需修滿 ':'（')+x.credit+' 學分）'),el('div','desc',x.text));return c;
+      const c=el('details','p task');c.dataset.n=x.name;c.open=opened.includes(x.name);c.append(el('summary','',(type==='選修'&&done.includes(x.name)?'✓ 已完成｜':'')+x.name+(type==='必修'?'（需修滿 ':'（')+x.credit+' 學分）'),el('div','desc',x.text));if(x.name==='再睡五分鐘'&&!done.includes(x.name))c.append(sleepButton());return c;
     })))}
     offset=d.now-Date.now();questions=d.questions;answered=d.me?d.me.answered:[];tick();
     if($('msg').textContent==='載入中…')$('msg').textContent='';
